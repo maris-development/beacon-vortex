@@ -1,19 +1,19 @@
 [package]
-name = "example-native"
+name = "vortex-native"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [lib]
-name = "example_native"
+name = "vortex_native"
 crate-type = ["cdylib"]
 
 [dependencies]
 # The Beacon tag fixes the SDK ABI and the DataFusion version.
-beacon-plugin-sdk = { git = "https://github.com/maris-development/beacon", tag = "v2.1.0-rc4" }
+beacon-plugin-sdk = { git = "https://github.com/maris-development/beacon", tag = "v2.1.0" }
+# Vortex 0.92 uses the DataFusion, Arrow and object_store versions of Beacon 2.1.
+vortex = { version = "=0.92.0", features = ["object_store", "files"] }
+vortex-datafusion = "=0.92.0"
 # The file format traits are async traits.
 async-trait = "0.1"
 futures = "0.3"
-
-[dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

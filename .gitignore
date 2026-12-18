@@ -25,3 +25,6 @@ rustc-ice-*.txt
 
 # Plugin archives from package-plugin.py
 dist/
+
+# Design and plan documents of the work sessions
+docs/superpowers/
