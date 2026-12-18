@@ -2,81 +2,37 @@
 
 A plugin for [Beacon](https://github.com/maris-development/beacon) that reads and writes [Vortex](https://github.com/vortex-data/vortex) files.
 
-Beacon marks plugins as beta. The plugin format and the SDK can change in a new Beacon release.
-
 ## What the plugin adds
 
 | Format | Reads | Writes | Table function |
 | --- | --- | --- | --- |
-| `vortex` | Flat Vortex files: one row per record. | Yes | `read_vortex` |
-| `vortex_nd` | Vortex files with `beacon.nd` columns: one row per nd batch. | No | `read_vortex_nd` |
+| `vortex` | Vortex files | Yes | `read_vortex` |
 
-Both formats use the file extension `.vortex`. `STORED AS` selects the format by its name.
-
-The `vortex` reader gives the projection, the filters and the limit to the Vortex scan.
-The `vortex_nd` reader returns `beacon.nd` structs. Beacon broadcasts them to rows and applies the filters.
+The format uses the file extension `.vortex`.
+The reader gives the projection, the filters and the limit to the Vortex scan.
 
 ## Install the plugin
 
-An admin installs the plugin from a GitHub release:
+Download version 0.1.0:
 
 ```sql
-INSTALL vortex FROM 'github:<owner>/<repo>@v0.1.0'
+INSTALL vortex FROM 'github:maris-development/beacon-vortex@v0.1.0'
 ```
-
-`BEACON_PLUGINS=vortex=github:<owner>/<repo>@v0.1.0` installs the plugin at server start.
-`SELECT * FROM beacon.system.plugins` shows the installed plugins. `UNINSTALL vortex` removes the plugin.
-
-The plugin needs Beacon 2.1 or later, below 3.
 
 ## Use the plugin
 
-Read flat files:
+Read files:
 
 ```sql
 SELECT * FROM read_vortex(['stations.vortex']);
 CREATE EXTERNAL TABLE stations STORED AS vortex LOCATION 'stations/';
 ```
 
-Write a flat file:
+Write a file:
 
 ```sql
 COPY (SELECT * FROM stations) TO 'result.vortex' STORED AS vortex;
 ```
-
-Read nd files:
-
-```sql
-SELECT * FROM read_vortex_nd(['grid.vortex']);
-CREATE EXTERNAL TABLE grid STORED AS vortex_nd LOCATION 'grid/';
-```
-
-Each reader checks the file. A file of the wrong kind gives an error that names the correct format.
-
-## The nd file layout, version 1
-
-An nd Vortex file is a file where each column is a struct with exactly these fields:
-
-```text
-values:    List<T>        the flat values in C order
-dim_sizes: List<UInt32>   the size of each axis
-dim_names: List<Utf8>     the name of each axis
-```
-
-Each row is one nd batch. This is the `beacon.nd` encoding of Beacon.
-
-The reader accepts each list type for the three fields, each integer type for `dim_sizes` and each string type for `dim_names`.
-
-A writer of an nd file sets the footer metadata segment `beacon.nd` to the value `1`. The segment is optional.
-
-| File | Kind |
-| --- | --- |
-| No columns | flat |
-| No column has the nd shape, no `beacon.nd` segment | flat |
-| Each column has the nd shape, segment `1` or no segment | nd |
-| Some columns have the nd shape, but not all | invalid |
-| A `beacon.nd` segment, but not each column has the nd shape | invalid |
-| A `beacon.nd` segment with a value that is not `1` | invalid |
 
 ## Arrow metadata
 
@@ -92,12 +48,12 @@ Until then, a file with `vortex.st.*` columns from a different tool can fail to 
 
 ## Limits
 
-- `COPY TO` does not write nd files. Beacon gives a plugin writer flat rows only.
-- Arrow metadata survives only in files that this plugin writes. A file from a different tool has no schema copy, so its geometry columns are plain columns.
-- A file where each column has the nd shape is always an nd file.
-- One file is one scan partition.
-- File statistics hold the row count and the null counts. They hold no minimum and no maximum.
-- The plugin starts worker threads of its own for the Vortex scans: the number of CPU cores minus one.
+Each point is work that is not done yet:
+
+- [ ] Keep geometry types in files from other tools. This needs `vortex-spatial`, and thus Beacon on DataFusion 56.
+- [ ] Split one file across scan partitions. Now one file is one scan partition.
+- [ ] Give the minimum and the maximum in the file statistics. Now they hold the row count and the null counts.
+- [ ] Use the runtime of Beacon for the Vortex scans. Now the plugin starts worker threads of its own: the number of CPU cores minus one.
 
 ## Build and test
 
@@ -107,14 +63,6 @@ cargo build --release --manifest-path native/Cargo.toml
 ```
 
 The tests run without a Tokio runtime, because Beacon gives a file format plugin none.
-
-To make an nd sample file for a manual check in a Beacon server:
-
-```bash
-VORTEX_ND_SAMPLE_DIR=/some/directory cargo test --manifest-path native/Cargo.toml -- --ignored
-```
-
-The file `sample_nd.vortex` holds two nd batches. `SELECT count(*) FROM read_vortex_nd(['sample_nd.vortex'])` must return 12.
 
 ## Release
 
